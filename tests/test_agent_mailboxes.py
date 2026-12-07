@@ -21,6 +21,7 @@ from euromail import (
     MailboxMessage,
     OutboundMessage,
 )
+from euromail.types import from_dict
 
 
 BASE_URL = "https://api.euromail.test"
@@ -317,6 +318,42 @@ def test_mailbox_send_returns_the_outbound_message(method, args, kwargs, path, b
     assert result.cc == ["other@example.com"]
     assert result.mailbox_message_id == "msg_9"
     assert result.recorded is True
+
+
+_SEND_CORE = {
+    "id": "eml_1",
+    "status": "queued",
+    "message_id": "<reply@agents.example.com>",
+    "to": "sender@example.com",
+    "subject": "Re: hello",
+}
+
+
+@pytest.mark.parametrize(
+    "payload,expected",
+    [
+        pytest.param(
+            _SEND_CORE,
+            {"cc": [], "thread_id": None, "mailbox_message_id": None, "recorded": None},
+            id="older-api-without-new-fields",
+        ),
+        pytest.param(
+            {**_SEND_CORE, "cc": [], "thread_id": "thr_1", "mailbox_message_id": None, "recorded": False},
+            {"cc": [], "thread_id": "thr_1", "mailbox_message_id": None, "recorded": False},
+            id="not-recorded-in-thread",
+        ),
+    ],
+)
+def test_outbound_message_parses_partial_and_unrecorded_responses(payload, expected):
+    result = from_dict(OutboundMessage, payload)
+    assert result.id == "eml_1"
+    assert {name: getattr(result, name) for name in expected} == expected
+
+
+def test_old_result_name_still_imports_from_the_package_root():
+    import euromail
+
+    assert getattr(euromail, "MailboxReplyResult", None) is euromail.OutboundMessage
 
 
 @pytest.mark.parametrize("kind", ["sync", "async"])
