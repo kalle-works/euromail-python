@@ -70,6 +70,7 @@ from euromail.types import (
     ThreadListEntry,
     LeasedMessage,
     MailboxReplyResult,
+    OutboundMessage,
     MailboxAttachmentUrl,
     MailboxContact,
     MailboxAnalytics,
@@ -144,9 +145,10 @@ __all__ = [
     "ThreadListEntry",
     "LeasedMessage",
     "MailboxReplyResult",
+    "OutboundMessage",
     "MailboxAttachmentUrl",
     "MailboxContact",
     "MailboxAnalytics",
 ]
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"

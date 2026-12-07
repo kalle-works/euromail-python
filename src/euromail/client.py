@@ -56,7 +56,7 @@ from euromail.types import (
     MailboxMessage,
     ThreadListEntry,
     LeasedMessage,
-    MailboxReplyResult,
+    OutboundMessage,
     MailboxAttachmentUrl,
     MailboxContact,
     MailboxAnalytics,
@@ -1045,17 +1045,100 @@ class EuroMail:
         *,
         text_body: Optional[str] = None,
         html_body: Optional[str] = None,
-    ) -> MailboxReplyResult:
-        payload: dict[str, Any] = {}
-        if text_body is not None:
-            payload["text_body"] = text_body
-        if html_body is not None:
-            payload["html_body"] = html_body
+        idempotency_key: Optional[str] = None,
+    ) -> OutboundMessage:
+        """Reply to a received message, from the mailbox it was sent to.
+
+        Give `text_body`, `html_body` or both.
+
+        `idempotency_key` makes the send safe to retry. Sending again within
+        7 days with the same message and bodies, from the same
+        mailbox and with the same key sends nothing, uses no quota and returns
+        the first send. The same key on a different request, or on another of
+        the mailbox send methods, raises `ConflictError` and sends nothing.
+        Keys are scoped to the mailbox and separate from the `idempotency_key`
+        of `send_email`. At most 255 bytes; an empty key counts as no key.
+        """
+        payload = _mailbox_send_body(
+            text_body=text_body, html_body=html_body, idempotency_key=idempotency_key
+        )
         data = self._post(
             f"/v1/agent-mailboxes/{mailbox_id}/messages/{message_id}/reply",
             payload,
         )
-        return from_dict(MailboxReplyResult, data["data"])
+        return from_dict(OutboundMessage, data["data"])
+
+    def reply_to_thread(
+        self,
+        mailbox_id: str,
+        thread_id: str,
+        *,
+        text_body: Optional[str] = None,
+        html_body: Optional[str] = None,
+        idempotency_key: Optional[str] = None,
+    ) -> OutboundMessage:
+        """Reply in one of the mailbox's conversations.
+
+        Give `text_body`, `html_body` or both.
+
+        `idempotency_key` makes the send safe to retry. Sending again within
+        7 days with the same thread and bodies, from the same
+        mailbox and with the same key sends nothing, uses no quota and returns
+        the first send. The same key on a different request, or on another of
+        the mailbox send methods, raises `ConflictError` and sends nothing.
+        Keys are scoped to the mailbox and separate from the `idempotency_key`
+        of `send_email`. At most 255 bytes; an empty key counts as no key.
+        """
+        payload = _mailbox_send_body(
+            text_body=text_body, html_body=html_body, idempotency_key=idempotency_key
+        )
+        data = self._post(
+            f"/v1/agent-mailboxes/{mailbox_id}/threads/{thread_id}/reply",
+            payload,
+        )
+        return from_dict(OutboundMessage, data["data"])
+
+    def send_mailbox_message(
+        self,
+        mailbox_id: str,
+        *,
+        to: str,
+        subject: str,
+        cc: Optional[list[str]] = None,
+        text_body: Optional[str] = None,
+        html_body: Optional[str] = None,
+        thread_id: Optional[str] = None,
+        idempotency_key: Optional[str] = None,
+    ) -> OutboundMessage:
+        """Send a new message from the mailbox.
+
+        `to` is a bare address or `Name <address>`. Give `text_body`,
+        `html_body` or both. With `thread_id`, the message continues that
+        conversation of the mailbox.
+
+        `idempotency_key` makes the send safe to retry. Sending again within
+        7 days with the same `to`, `cc`, `subject`,
+        bodies and `thread_id`, from the same
+        mailbox and with the same key sends nothing, uses no quota and returns
+        the first send. The same key on a different request, or on another of
+        the mailbox send methods, raises `ConflictError` and sends nothing.
+        Keys are scoped to the mailbox and separate from the `idempotency_key`
+        of `send_email`. At most 255 bytes; an empty key counts as no key.
+        """
+        payload = _mailbox_send_body(
+            text_body=text_body, html_body=html_body, idempotency_key=idempotency_key
+        )
+        payload["to"] = to
+        payload["subject"] = subject
+        if cc is not None:
+            payload["cc"] = cc
+        if thread_id is not None:
+            payload["thread_id"] = thread_id
+        data = self._post(
+            f"/v1/agent-mailboxes/{mailbox_id}/messages",
+            payload,
+        )
+        return from_dict(OutboundMessage, data["data"])
 
     def list_mailbox_threads(
         self,
@@ -1252,3 +1335,20 @@ def _unwrap(data: dict[str, Any]) -> dict[str, Any]:
         if isinstance(inner, dict):
             return inner
     return data
+
+
+def _mailbox_send_body(
+    *,
+    text_body: Optional[str],
+    html_body: Optional[str],
+    idempotency_key: Optional[str],
+) -> dict[str, Any]:
+    """The body fields every agent mailbox send shares; unset ones are left out."""
+    payload: dict[str, Any] = {}
+    if text_body is not None:
+        payload["text_body"] = text_body
+    if html_body is not None:
+        payload["html_body"] = html_body
+    if idempotency_key is not None:
+        payload["idempotency_key"] = idempotency_key
+    return payload

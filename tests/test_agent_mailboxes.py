@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import httpx
 import pytest
 import respx
@@ -11,12 +13,13 @@ import json as _json
 from euromail import (
     AgentMailbox,
     AsyncEuroMail,
+    ConflictError,
     EuroMail,
     LeasedMessage,
     MailboxAnalytics,
     MailboxContact,
     MailboxMessage,
-    MailboxReplyResult,
+    OutboundMessage,
 )
 
 
@@ -213,37 +216,138 @@ async def test_async_ack_message(async_client):
 # ---- Parity methods (sync) ----
 
 
-REPLY_PAYLOAD = {
+OUTBOUND_PAYLOAD = {
     "id": "eml_1",
     "status": "queued",
     "message_id": "<reply@agents.example.com>",
     "to": "sender@example.com",
+    "cc": ["other@example.com"],
     "subject": "Re: hello",
+    "thread_id": "thr_1",
+    "mailbox_message_id": "msg_9",
+    "recorded": True,
 }
 
 
+def _call(kind: str, method: str, *args, **kwargs):
+    """Run one client method on a fresh sync or async client."""
+    if kind == "sync":
+        with EuroMail(api_key="test", base_url=BASE_URL) as client:
+            return getattr(client, method)(*args, **kwargs)
+
+    async def run():
+        client = AsyncEuroMail(api_key="test", base_url=BASE_URL)
+        try:
+            return await getattr(client, method)(*args, **kwargs)
+        finally:
+            await client.close()
+
+    return asyncio.run(run())
+
+
+NEW_MESSAGE_ARGS = {
+    "to": "Customer <customer@example.com>",
+    "cc": ["other@example.com"],
+    "subject": "Your order",
+    "text_body": "It shipped.",
+    "html_body": "<p>It shipped.</p>",
+    "thread_id": "thr_1",
+}
+
+# (method, positional args, keyword args, path, the body those args must produce)
+MAILBOX_SENDS = [
+    pytest.param(
+        "reply_to_message",
+        ("mb_123", "msg_1"),
+        {"text_body": "thanks!"},
+        "/v1/agent-mailboxes/mb_123/messages/msg_1/reply",
+        {"text_body": "thanks!"},
+        id="reply_to_message",
+    ),
+    pytest.param(
+        "reply_to_thread",
+        ("mb_123", "thr_1"),
+        {"html_body": "<p>hi</p>"},
+        "/v1/agent-mailboxes/mb_123/threads/thr_1/reply",
+        {"html_body": "<p>hi</p>"},
+        id="reply_to_thread",
+    ),
+    pytest.param(
+        "send_mailbox_message",
+        ("mb_123",),
+        NEW_MESSAGE_ARGS,
+        "/v1/agent-mailboxes/mb_123/messages",
+        NEW_MESSAGE_ARGS,
+        id="send_mailbox_message",
+    ),
+]
+
+
+@pytest.mark.parametrize("kind", ["sync", "async"])
+@pytest.mark.parametrize("key", [None, "order-42-reply"])
+@pytest.mark.parametrize("method,args,kwargs,path,body", MAILBOX_SENDS)
 @respx.mock
-def test_reply_to_message(sync_client):
-    route = respx.post(
-        f"{BASE_URL}/v1/agent-mailboxes/mb_123/messages/msg_1/reply"
-    ).mock(return_value=httpx.Response(201, json={"data": REPLY_PAYLOAD}))
-    result = sync_client.reply_to_message(
-        "mb_123", "msg_1", text_body="thanks!"
+def test_mailbox_send_puts_the_idempotency_key_in_the_body_only_when_given(
+    kind, key, method, args, kwargs, path, body
+):
+    route = respx.post(f"{BASE_URL}{path}").mock(
+        return_value=httpx.Response(201, json={"data": OUTBOUND_PAYLOAD})
     )
-    assert route.called
-    assert _json.loads(route.calls.last.request.content) == {"text_body": "thanks!"}
-    assert isinstance(result, MailboxReplyResult)
-    assert result.id == "eml_1"
-    assert result.subject == "Re: hello"
+    extra = {} if key is None else {"idempotency_key": key}
+    _call(kind, method, *args, **kwargs, **extra)
+    assert route.call_count == 1
+    request = route.calls.last.request
+    # The key is a body field; with no key the member is absent, not null.
+    assert _json.loads(request.content) == {**body, **extra}
+    assert "idempotency-key" not in request.headers
 
 
+@pytest.mark.parametrize("method,args,kwargs,path,body", MAILBOX_SENDS)
 @respx.mock
-def test_reply_to_message_html_only(sync_client):
+def test_mailbox_send_returns_the_outbound_message(method, args, kwargs, path, body):
+    respx.post(f"{BASE_URL}{path}").mock(
+        return_value=httpx.Response(201, json={"data": OUTBOUND_PAYLOAD})
+    )
+    result = _call("sync", method, *args, **kwargs)
+    assert isinstance(result, OutboundMessage)
+    assert result.id == "eml_1"
+    assert result.message_id == "<reply@agents.example.com>"
+    assert result.subject == "Re: hello"
+    assert result.thread_id == "thr_1"
+    assert result.cc == ["other@example.com"]
+    assert result.mailbox_message_id == "msg_9"
+    assert result.recorded is True
+
+
+@pytest.mark.parametrize("kind", ["sync", "async"])
+@respx.mock
+def test_mailbox_send_key_reused_for_another_request_raises_conflict(kind):
     route = respx.post(
-        f"{BASE_URL}/v1/agent-mailboxes/mb_123/messages/msg_1/reply"
-    ).mock(return_value=httpx.Response(201, json={"data": REPLY_PAYLOAD}))
-    sync_client.reply_to_message("mb_123", "msg_1", html_body="<p>hi</p>")
-    assert _json.loads(route.calls.last.request.content) == {"html_body": "<p>hi</p>"}
+        f"{BASE_URL}/v1/agent-mailboxes/mb_123/threads/thr_1/reply"
+    ).mock(
+        return_value=httpx.Response(
+            409,
+            json={
+                "error": {
+                    "type": "conflict",
+                    "code": "IDEMPOTENCY_KEY_REUSED",
+                    "message": "This idempotency key was used for a different request",
+                }
+            },
+        )
+    )
+    with pytest.raises(ConflictError) as exc:
+        _call(
+            kind,
+            "reply_to_thread",
+            "mb_123",
+            "thr_1",
+            text_body="changed",
+            idempotency_key="order-42-reply",
+        )
+    assert exc.value.status == 409
+    assert exc.value.message == "This idempotency key was used for a different request"
+    assert route.call_count == 1
 
 
 @respx.mock
@@ -387,17 +491,6 @@ def test_update_auto_responder(sync_client):
 
 
 # ---- Parity methods (async) ----
-
-
-@respx.mock
-async def test_async_reply_to_message(async_client):
-    respx.post(
-        f"{BASE_URL}/v1/agent-mailboxes/mb_123/messages/msg_1/reply"
-    ).mock(return_value=httpx.Response(201, json={"data": REPLY_PAYLOAD}))
-    result = await async_client.reply_to_message(
-        "mb_123", "msg_1", text_body="thanks!"
-    )
-    assert result.id == "eml_1"
 
 
 @respx.mock

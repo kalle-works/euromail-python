@@ -942,12 +942,28 @@ class LeasedMessage:
 
 
 @dataclass(kw_only=True)
-class MailboxReplyResult:
+class OutboundMessage:
+    """A message sent from an agent mailbox: the result of `reply_to_message`,
+    `reply_to_thread` and `send_mailbox_message`."""
+
     id: str
+    """The sent email, as returned by `get_email`."""
     status: str
     message_id: str
     to: str
     subject: str
+    cc: list[str] = field(default_factory=list)
+    thread_id: Optional[str] = None
+    """The mailbox conversation the message belongs to."""
+    mailbox_message_id: Optional[str] = None
+    """The message as recorded in the mailbox's thread; `None` when it could
+    not be recorded."""
+    recorded: Optional[bool] = None
+    """Whether the message was recorded in the mailbox's thread."""
+
+
+MailboxReplyResult = OutboundMessage
+"""Former name of `OutboundMessage`, kept so existing imports keep working."""
 
 
 class MailboxAttachmentUrl(TypedDict, total=False):
