@@ -527,6 +527,15 @@ Beyond the lease/ack/nack loop, the SDK exposes the rest of the mailbox API
 # Reply to a received message (enqueued through the normal send pipeline).
 reply = client.reply_to_message(mailbox.id, msg.id, text_body="On it!")
 
+# Reply in a conversation, or start a new one from the mailbox.
+client.reply_to_thread(mailbox.id, reply.thread_id, text_body="One more thing.")
+client.send_mailbox_message(
+    mailbox.id,
+    to="Customer <customer@example.com>",
+    subject="Your order",
+    text_body="It shipped today.",
+)
+
 # Threads: list the latest message per thread, or fetch a full thread.
 threads = client.list_mailbox_threads(mailbox.id)
 conversation = client.get_mailbox_thread(mailbox.id, threads[0].thread_id)
@@ -551,6 +560,23 @@ client.update_auto_responder(
     rules=[{"match": "*", "action": {"reply_text": "Out of office"}}],
 )
 ```
+
+### Retrying a send safely
+
+`reply_to_message`, `reply_to_thread` and `send_mailbox_message` take an optional `idempotency_key`. If a send times out and you try again with the same key, the API won't send a second message. You get the first send back with the same `id` and `message_id`, and the retry uses no quota.
+
+```python
+import httpx
+
+key = f"reply-{msg.id}"
+try:
+    reply = client.reply_to_message(mailbox.id, msg.id, text_body="On it!", idempotency_key=key)
+except httpx.TimeoutException:
+    # If the first call got through, this returns that send instead of sending again.
+    reply = client.reply_to_message(mailbox.id, msg.id, text_body="On it!", idempotency_key=key)
+```
+
+A key lasts 7 days and belongs to one mailbox. Reuse it for a different send and you get `ConflictError`, and nothing goes out. These keys are separate from the `idempotency_key` of `send_email`.
 
 See the [Agent Mailboxes guide](https://euromail.dev/docs/guides/agent-mailboxes/) for the full flow, duplicate handling, and horizontal scaling patterns.
 
