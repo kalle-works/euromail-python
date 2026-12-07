@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-07
+
+### Added
+
+- `reply_to_thread(mailbox_id, thread_id, ...)` and `send_mailbox_message(mailbox_id, to=..., subject=..., ...)` on `EuroMail` and `AsyncEuroMail`: reply in one of a mailbox's conversations, or send a new message from the mailbox, with optional `cc` and `thread_id`.
+- `idempotency_key` on `reply_to_message`, `reply_to_thread` and `send_mailbox_message`. Repeating a send with the same key within 7 days sends nothing and returns the first send. Using the key for a different send raises `ConflictError`. The key goes in the request body and is left out when you don't give one.
+- `OutboundMessage.cc`, `thread_id`, `mailbox_message_id` and `recorded`.
+
+### Changed
+
+- The mailbox send result is now called `OutboundMessage`. `MailboxReplyResult` still works as another name for it.
+
 ## [0.8.0] - 2026-11-21
 
 ### Added
