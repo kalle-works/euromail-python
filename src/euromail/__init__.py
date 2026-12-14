@@ -15,6 +15,7 @@ from euromail.errors import (
 )
 from euromail.types import (
     Account,
+    AccountTracking,
     AnalyticsPeriod,
     AnalyticsSummary,
     ApiKey,
@@ -90,6 +91,7 @@ __all__ = [
     "ServerError",
     "ValidationError",
     "Account",
+    "AccountTracking",
     "AnalyticsPeriod",
     "AnalyticsSummary",
     "ApiKey",
