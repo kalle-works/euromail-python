@@ -589,3 +589,8 @@ See the [Agent Mailboxes guide](https://euromail.dev/docs/guides/agent-mailboxes
 
 MIT
 
+## Tracking and mailbox settings (unreleased)
+
+Changing the sending subdomain with `update_sending_subdomain` resets DNS verification. Publish the returned records and verify the domain again. Use `update_mailbox` to skip spam webhooks while retaining messages. Set both open and click tracking defaults with `set_account_tracking` using an account admin key.
+
+An `opened_proxy` event records an image fetch. Keep these out of human open counts. A `cc_failed` or `bcc_failed` event describes the copy recipient in the event payload, independently of the primary recipient.

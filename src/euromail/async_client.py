@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 from euromail.types import (
     Account,
+    AccountTracking,
     AnalyticsSummary,
     ApiKey,
     ApiKeyCreated,
@@ -110,6 +111,15 @@ class AsyncEuroMail:
         await self._client.aclose()
 
     # ---- Account Methods ----
+
+    async def set_account_tracking(
+        self, *, open_tracking: bool, click_tracking: bool
+    ) -> AccountTracking:
+        data = await self._put(
+            "/v1/account/tracking",
+            {"open_tracking": open_tracking, "click_tracking": click_tracking},
+        )
+        return from_dict(AccountTracking, data["data"])
 
     async def get_account(self) -> Account:
         data = await self._get("/v1/account")
@@ -304,6 +314,15 @@ class AsyncEuroMail:
 
     async def add_domain(self, domain: str) -> Domain:
         data = await self._post("/v1/domains", {"domain": domain})
+        return from_dict(Domain, data["data"])
+
+    async def update_sending_subdomain(
+        self, domain_id: str, *, sending_subdomain: str
+    ) -> Domain:
+        data = await self._put(
+            f"/v1/domains/{quote(domain_id, safe='')}/sending-subdomain",
+            {"sending_subdomain": sending_subdomain},
+        )
         return from_dict(Domain, data["data"])
 
     async def get_domain(self, domain_id: str) -> Domain:
@@ -985,6 +1004,15 @@ class AsyncEuroMail:
             params["offset"] = offset
         data = await self._get("/v1/agent-mailboxes", params=params or None)
         return [from_dict(AgentMailbox, m) for m in data["data"]]
+
+    async def update_mailbox(
+        self, id: str, *, skip_spam_webhooks: bool
+    ) -> AgentMailbox:
+        data = await self._patch(
+            f"/v1/agent-mailboxes/{quote(id, safe='')}",
+            {"skip_spam_webhooks": skip_spam_webhooks},
+        )
+        return from_dict(AgentMailbox, data["data"])
 
     async def get_mailbox(self, id: str) -> AgentMailbox:
         data = await self._get(f"/v1/agent-mailboxes/{id}")

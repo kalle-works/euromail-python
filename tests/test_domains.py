@@ -57,3 +57,63 @@ async def test_async_update_domain_patches_only_the_given_settings():
 
     assert json.loads(route.calls.last.request.content) == {"require_tls": False}
     assert domain.require_tls is False
+
+
+@respx.mock
+def test_sending_subdomain_and_spam_settings():
+    body = _domain_body(False)
+    body["data"]["sending_subdomain"] = "send"
+    domain = respx.put(f"{BASE_URL}/v1/domains/{DOMAIN_ID}/sending-subdomain").mock(
+        return_value=httpx.Response(200, json=body)
+    )
+    mailbox = respx.patch(f"{BASE_URL}/v1/agent-mailboxes/mb").mock(
+        return_value=httpx.Response(200, json={"data": {
+            "id": "mb", "account_id": "a", "address": "a@example.org", "domain": "example.org",
+            "local_part": "a", "created_at": "2026-12-01T10:00:00Z", "display_name": None,
+            "skip_spam_webhooks": False,
+        }})
+    )
+    with EuroMail(api_key="test", base_url=BASE_URL) as client:
+        flags = {"open_tracking": False, "click_tracking": True}
+        tracking = respx.put(f"{BASE_URL}/v1/account/tracking").mock(
+            return_value=httpx.Response(200, json={"data": flags})
+        )
+        defaults = client.set_account_tracking(**flags)
+        assert defaults.click_tracking and not defaults.open_tracking
+        assert json.loads(tracking.calls.last.request.content) == flags
+        changed = client.update_sending_subdomain(DOMAIN_ID, sending_subdomain="send")
+        box = client.update_mailbox("mb", skip_spam_webhooks=False)
+    assert changed.sending_subdomain == "send"
+    assert box.skip_spam_webhooks is False
+    assert json.loads(domain.calls.last.request.content) == {"sending_subdomain": "send"}
+    assert json.loads(mailbox.calls.last.request.content) == {"skip_spam_webhooks": False}
+
+
+@respx.mock
+async def test_async_sending_subdomain_and_spam_settings():
+    body = _domain_body(False)
+    body["data"]["sending_subdomain"] = "send"
+    domain = respx.put(f"{BASE_URL}/v1/domains/{DOMAIN_ID}/sending-subdomain").mock(
+        return_value=httpx.Response(200, json=body)
+    )
+    mailbox = respx.patch(f"{BASE_URL}/v1/agent-mailboxes/mb").mock(
+        return_value=httpx.Response(200, json={"data": {
+            "id": "mb", "account_id": "a", "address": "a@example.org", "domain": "example.org",
+            "local_part": "a", "created_at": "2026-12-01T10:00:00Z", "display_name": None,
+            "skip_spam_webhooks": False,
+        }})
+    )
+    async with AsyncEuroMail(api_key="test", base_url=BASE_URL) as client:
+        flags = {"open_tracking": False, "click_tracking": True}
+        tracking = respx.put(f"{BASE_URL}/v1/account/tracking").mock(
+            return_value=httpx.Response(200, json={"data": flags})
+        )
+        defaults = await client.set_account_tracking(**flags)
+        assert defaults.click_tracking and not defaults.open_tracking
+        assert json.loads(tracking.calls.last.request.content) == flags
+        changed = await client.update_sending_subdomain(DOMAIN_ID, sending_subdomain="send")
+        box = await client.update_mailbox("mb", skip_spam_webhooks=False)
+    assert changed.sending_subdomain == "send"
+    assert box.skip_spam_webhooks is False
+    assert json.loads(domain.calls.last.request.content) == {"sending_subdomain": "send"}
+    assert json.loads(mailbox.calls.last.request.content) == {"skip_spam_webhooks": False}

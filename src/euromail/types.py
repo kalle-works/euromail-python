@@ -337,7 +337,15 @@ class ImportSuppressionsResult:
 
 
 @dataclass(kw_only=True)
+class AccountTracking:
+    open_tracking: bool
+    click_tracking: bool
+
+
+@dataclass(kw_only=True)
 class Account:
+    open_tracking: Optional[bool] = None
+    click_tracking: Optional[bool] = None
     id: str
     name: str
     email: str

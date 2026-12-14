@@ -12,6 +12,7 @@ from urllib.parse import quote
 
 from euromail.types import (
     Account,
+    AccountTracking,
     AnalyticsSummary,
     ApiKey,
     ApiKeyCreated,
@@ -109,6 +110,15 @@ class EuroMail:
         self._client.close()
 
     # ---- Account Methods ----
+
+    def set_account_tracking(
+        self, *, open_tracking: bool, click_tracking: bool
+    ) -> AccountTracking:
+        data = self._put(
+            "/v1/account/tracking",
+            {"open_tracking": open_tracking, "click_tracking": click_tracking},
+        )
+        return from_dict(AccountTracking, data["data"])
 
     def get_account(self) -> Account:
         data = self._get("/v1/account")
@@ -301,6 +311,15 @@ class EuroMail:
 
     def add_domain(self, domain: str) -> Domain:
         data = self._post("/v1/domains", {"domain": domain})
+        return from_dict(Domain, data["data"])
+
+    def update_sending_subdomain(
+        self, domain_id: str, *, sending_subdomain: str
+    ) -> Domain:
+        data = self._put(
+            f"/v1/domains/{quote(domain_id, safe='')}/sending-subdomain",
+            {"sending_subdomain": sending_subdomain},
+        )
         return from_dict(Domain, data["data"])
 
     def get_domain(self, domain_id: str) -> Domain:
@@ -968,6 +987,15 @@ class EuroMail:
             params["offset"] = offset
         data = self._get("/v1/agent-mailboxes", params=params or None)
         return [from_dict(AgentMailbox, m) for m in data["data"]]
+
+    def update_mailbox(
+        self, id: str, *, skip_spam_webhooks: bool
+    ) -> AgentMailbox:
+        data = self._patch(
+            f"/v1/agent-mailboxes/{quote(id, safe='')}",
+            {"skip_spam_webhooks": skip_spam_webhooks},
+        )
+        return from_dict(AgentMailbox, data["data"])
 
     def get_mailbox(self, id: str) -> AgentMailbox:
         data = self._get(f"/v1/agent-mailboxes/{id}")
