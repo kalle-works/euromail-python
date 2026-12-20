@@ -1,4 +1,4 @@
-"""EuroMail - Official Python SDK for the EuroMail transactional email service."""
+"""Official Python SDK for the EuroMail.dev transactional email API."""
 
 from euromail.client import EuroMail
 from euromail.async_client import AsyncEuroMail

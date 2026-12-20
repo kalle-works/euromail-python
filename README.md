@@ -1,6 +1,6 @@
 # euromail
 
-Official Python SDK for the [EuroMail](https://euromail.dev) transactional email service.
+Official Python SDK for the [EuroMail.dev](https://euromail.dev/) transactional email API. We run the delivery engine and email databases in Finland.
 
 [![PyPI](https://img.shields.io/pypi/v/euromail.svg)](https://pypi.org/project/euromail/)
 
