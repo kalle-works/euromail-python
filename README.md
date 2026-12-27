@@ -146,7 +146,7 @@ client.send_email(
     send_at="2026-08-01T09:00:00Z",  # schedule delivery
     tracking=True,  # per-email open/click override
     transactional=False,  # adds List-Unsubscribe for marketing/newsletter mail
-    stream="marketing",  # isolate reputation from transactional sends
+    stream="marketing",  # the stream for campaigns
 )
 ```
 
@@ -155,7 +155,7 @@ client.send_email(
 ```python
 email = client.get_email("email-uuid")
 
-emails = client.list_emails(page=1, per_page=50, status="delivered")
+emails = client.list_emails(page=1, per_page=50, status="sent")
 for e in emails.data:
     print(f"{e.to_address}: {e.status}")
 ```
@@ -209,14 +209,14 @@ client.delete_template(template.id)
 # Subscribe to delivery events
 webhook = client.create_webhook(
     url="https://yourdomain.com/webhooks/euromail",
-    events=["delivered", "bounced", "complained", "email.inbound"],
+    events=["sent", "bounced", "complained", "email.inbound"],
 )
 
 # Update webhook
 client.update_webhook(
     webhook.id,
     url="https://yourdomain.com/webhooks/v2",
-    events=["delivered", "bounced"],
+    events=["sent", "bounced"],
     is_active=True,
 )
 
@@ -228,7 +228,7 @@ webhooks = client.list_webhooks()
 client.delete_webhook(webhook.id)
 ```
 
-Supported events: `sent`, `delivered`, `bounced`, `opened`, `clicked`, `complained`, `email.inbound`
+Supported events: `sent`, `deferred`, `bounced`, `failed`, `opened`, `clicked`, `complained`, `email.inbound`, `mailbox.message.received`, `account.auto_paused`, `insights.generated`. `sent` means the recipient's mail server accepted the message.
 
 ## Suppressions
 
