@@ -470,7 +470,7 @@ except EuroMailError as e:
 
 ## Agent Mailboxes
 
-Agent mailboxes provide persistent email addresses for AI agents with at-least-once message delivery via a lease/ack/nack model. The SDK wraps the full flow — create, long-poll, ack/nack — with typed dataclasses.
+Agent mailboxes provide persistent email addresses for AI agents with at-least-once message delivery via a lease/ack/nack model. The SDK wraps the full flow (create, long-poll, ack/nack) with typed dataclasses.
 
 ```python
 from euromail import EuroMail
@@ -496,7 +496,7 @@ while True:
         client.nack_message(mailbox.id, msg.id, leased.lease_token)
         raise
 
-    # Ack when done — message will not be redelivered.
+    # Ack when done. The message will not be redelivered.
     client.ack_message(mailbox.id, msg.id, leased.lease_token)
 ```
 
