@@ -21,7 +21,7 @@ Repository = "https://github.com/kalle-works/euromail-python"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=9.0",
+    "pytest>=9.2.0",
     "pytest-asyncio>=1.0",
     "respx>=0.23",
 ]
