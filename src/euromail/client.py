@@ -910,12 +910,34 @@ class EuroMail:
         return from_dict(Subscription, data["data"])
 
     def create_checkout(
-        self, *, plan: str, success_url: str, cancel_url: str
+        self,
+        *,
+        plan: str,
+        success_url: str,
+        cancel_url: str,
+        billing_period: str | None = None,
+        country: str | None = None,
+        company_name: str | None = None,
+        tax_number: str | None = None,
     ) -> str:
-        """Returns the Stripe checkout URL."""
+        """Returns the Stripe checkout URL.
+
+        ``country`` is the two-letter code of the country where the buyer lives
+        or the business is based, and is required for the first purchase. Outside
+        the EU, Norway, Iceland and Liechtenstein only businesses can buy, and
+        ``company_name`` and ``tax_number`` are required too.
+        """
+        body = {"plan": plan, "success_url": success_url, "cancel_url": cancel_url}
+        optional = {
+            "billing_period": billing_period,
+            "country": country,
+            "company_name": company_name,
+            "tax_number": tax_number,
+        }
+        body.update({k: v for k, v in optional.items() if v is not None})
         data = self._post(
             "/v1/billing/checkout",
-            {"plan": plan, "success_url": success_url, "cancel_url": cancel_url},
+            body,
         )
         return data["data"]["checkout_url"]
 
